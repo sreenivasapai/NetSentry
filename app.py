@@ -5,7 +5,7 @@ from scanner.scanner_engine import run_scan
 
 app = Flask(__name__)
 
-
+latest_scan_results = None
 # Dashboard
 @app.route("/")
 def dashboard():
@@ -16,18 +16,38 @@ def dashboard():
 @app.route("/network-scan")
 def network_scan():
     return render_template("network_scan.html")
+# Risk Analysis Page
 @app.route("/risk-analysis")
 def risk_analysis():
     return render_template("risk_analysis.html")
+
 @app.route("/api/risk-analysis")
 def get_risk_analysis():
-    # Return the latest scan's findings as JSON.
-    ...
+
+    # If no scan has been performed yet
+    if latest_scan_results is None:
+        return jsonify({
+            "success": True,
+            "has_scan": False,
+            "target": None,
+            "findings": [],
+            "message": "Run a network scan first."
+        })
+
+    # Return findings from the latest scan
+    return jsonify({
+        "success": True,
+        "has_scan": True,
+        "target": latest_scan_results.get("target"),
+        "findings": latest_scan_results.get("findings", [])
+    })
+
 
 
 # Scan API
 @app.route("/scan", methods=["POST"])
 def scan():
+    global latest_scan_results
     data = request.get_json(silent=True) or {}
 
     target = str(data.get("target", "")).strip()
@@ -58,6 +78,7 @@ def scan():
             port_range=port_range,
             scan_type=scan_type
         )
+        latest_scan_results = results
 
         return jsonify({
             "success": True,
